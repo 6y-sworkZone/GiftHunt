@@ -1,0 +1,958 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GiftHunt - 礼物管理工具</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <style>
+        * { box-sizing: border-box; }
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+        .tab-btn.active { background: #3B82F6; color: white; }
+        .card { transition: all 0.2s; }
+        .card:hover { transform: translateY(-2px); box-shadow: 0 10px 25px rgba(0,0,0,0.1); }
+        .progress-bar { transition: width 0.3s; }
+        .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 1000; align-items: center; justify-content: center; }
+        .modal.active { display: flex; }
+        .calendar-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 1px; background: #E5E7EB; }
+        .calendar-day { min-height: 100px; background: white; padding: 8px; }
+        .calendar-day.other-month { background: #F9FAFB; }
+        .calendar-day.today { border: 2px solid #3B82F6; }
+        .calendar-day.urgent { background: #FEE2E2; }
+        .event-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; margin-right: 4px; }
+        .badge { display: inline-block; padding: 2px 8px; border-radius: 9999px; font-size: 12px; }
+        .tag { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 12px; margin: 2px; }
+        .timeline { border-left: 2px solid #E5E7EB; padding-left: 20px; margin-left: 10px; }
+        .timeline-item { position: relative; margin-bottom: 20px; }
+        .timeline-item::before { content: ''; position: absolute; left: -26px; top: 6px; width: 12px; height: 12px; border-radius: 50%; background: #3B82F6; }
+        .inspiration-card { cursor: grab; }
+        .inspiration-card:active { cursor: grabbing; }
+        .scrollbar-thin::-webkit-scrollbar { width: 6px; height: 6px; }
+        .scrollbar-thin::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 3px; }
+        .scrollbar-thin::-webkit-scrollbar-track { background: #F1F5F9; }
+        .markdown-content h1 { font-size: 1.5rem; font-weight: bold; margin-bottom: 1rem; }
+        .markdown-content h2 { font-size: 1.25rem; font-weight: bold; margin-top: 1rem; margin-bottom: 0.5rem; }
+        .markdown-content ul { list-style-type: disc; padding-left: 1.5rem; margin-bottom: 1rem; }
+        .markdown-content li { margin-bottom: 0.5rem; }
+        .markdown-content p { margin-bottom: 1rem; }
+        .markdown-content strong { font-weight: bold; }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <div class="flex">
+        <aside class="w-64 bg-white shadow-lg min-h-screen fixed left-0 top-0">
+            <div class="p-6 border-b">
+                <h1 class="text-2xl font-bold text-blue-600">🎁 GiftHunt</h1>
+                <p class="text-gray-500 text-sm mt-1">礼物管理工具</p>
+            </div>
+            <nav class="p-4 space-y-1">
+                <button onclick="switchTab('dashboard')" class="tab-btn w-full text-left px-4 py-3 rounded-lg hover:bg-gray-100 flex items-center gap-3 active" data-tab="dashboard">
+                    <span class="text-xl">📊</span> 仪表盘
+                </button>
+                <button onclick="switchTab('recipients')" class="tab-btn w-full text-left px-4 py-3 rounded-lg hover:bg-gray-100 flex items-center gap-3" data-tab="recipients">
+                    <span class="text-xl">👥</span> 收礼人档案
+                </button>
+                <button onclick="switchTab('inspirations')" class="tab-btn w-full text-left px-4 py-3 rounded-lg hover:bg-gray-100 flex items-center gap-3" data-tab="inspirations">
+                    <span class="text-xl">💡</span> 灵感池
+                </button>
+                <button onclick="switchTab('gifts')" class="tab-btn w-full text-left px-4 py-3 rounded-lg hover:bg-gray-100 flex items-center gap-3" data-tab="gifts">
+                    <span class="text-xl">🎁</span> 礼物记录
+                </button>
+                <button onclick="switchTab('calendar')" class="tab-btn w-full text-left px-4 py-3 rounded-lg hover:bg-gray-100 flex items-center gap-3" data-tab="calendar">
+                    <span class="text-xl">📅</span> 送礼日历
+                </button>
+                <button onclick="switchTab('budget')" class="tab-btn w-full text-left px-4 py-3 rounded-lg hover:bg-gray-100 flex items-center gap-3" data-tab="budget">
+                    <span class="text-xl">💰</span> 预算管理
+                </button>
+                <button onclick="switchTab('thanks')" class="tab-btn w-full text-left px-4 py-3 rounded-lg hover:bg-gray-100 flex items-center gap-3" data-tab="thanks">
+                    <span class="text-xl">🙏</span> 感谢与回礼
+                </button>
+                <button onclick="switchTab('balance')" class="tab-btn w-full text-left px-4 py-3 rounded-lg hover:bg-gray-100 flex items-center gap-3" data-tab="balance">
+                    <span class="text-xl">⚖️</span> 人情账本
+                </button>
+                <button onclick="switchTab('search')" class="tab-btn w-full text-left px-4 py-3 rounded-lg hover:bg-gray-100 flex items-center gap-3" data-tab="search">
+                    <span class="text-xl">🔍</span> 搜索推荐
+                </button>
+                <button onclick="switchTab('social')" class="tab-btn w-full text-left px-4 py-3 rounded-lg hover:bg-gray-100 flex items-center gap-3" data-tab="social">
+                    <span class="text-xl">🌐</span> 社交广场
+                </button>
+            </nav>
+        </aside>
+
+        <main class="ml-64 flex-1 p-8">
+            <div id="tab-dashboard" class="tab-content active">
+                <h2 class="text-2xl font-bold mb-6">📊 仪表盘</h2>
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+                    <div class="bg-white rounded-xl p-6 shadow card">
+                        <div class="text-3xl mb-2">👥</div>
+                        <div class="text-3xl font-bold text-gray-800" id="stat-recipients">0</div>
+                        <div class="text-gray-500">收礼人</div>
+                    </div>
+                    <div class="bg-white rounded-xl p-6 shadow card">
+                        <div class="text-3xl mb-2">💡</div>
+                        <div class="text-3xl font-bold text-gray-800" id="stat-inspirations">0</div>
+                        <div class="text-gray-500">灵感收藏</div>
+                    </div>
+                    <div class="bg-white rounded-xl p-6 shadow card">
+                        <div class="text-3xl mb-2">🎁</div>
+                        <div class="text-3xl font-bold text-gray-800" id="stat-gifts">0</div>
+                        <div class="text-gray-500">已送礼物</div>
+                    </div>
+                    <div class="bg-white rounded-xl p-6 shadow card">
+                        <div class="text-3xl mb-2">💰</div>
+                        <div class="text-3xl font-bold text-gray-800" id="stat-spent">¥0</div>
+                        <div class="text-gray-500">今年花费</div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <div class="bg-white rounded-xl p-6 shadow">
+                        <h3 class="text-lg font-semibold mb-4">🔔 即将到来的日期</h3>
+                        <div id="upcoming-reminders" class="space-y-3"></div>
+                    </div>
+                    <div class="bg-white rounded-xl p-6 shadow">
+                        <h3 class="text-lg font-semibold mb-4">⚠️ 预算预警</h3>
+                        <div id="budget-warnings" class="space-y-3"></div>
+                    </div>
+                </div>
+
+                <div class="mt-6 bg-white rounded-xl p-6 shadow">
+                    <h3 class="text-lg font-semibold mb-4">📈 最近送礼记录</h3>
+                    <div id="recent-gifts" class="space-y-3"></div>
+                </div>
+            </div>
+
+            <div id="tab-recipients" class="tab-content">
+                <div class="flex justify-between items-center mb-6">
+                    <h2 class="text-2xl font-bold">👥 收礼人档案</h2>
+                    <div class="flex gap-3">
+                        <select id="group-filter" onchange="loadRecipients()" class="px-4 py-2 border rounded-lg">
+                            <option value="">全部分组</option>
+                        </select>
+                        <input type="text" id="recipient-search" placeholder="搜索..." oninput="loadRecipients()" class="px-4 py-2 border rounded-lg">
+                        <button onclick="openModal('recipient-modal')" class="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700">
+                            + 添加收礼人
+                        </button>
+                    </div>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6" id="recipients-list"></div>
+            </div>
+
+            <div id="tab-inspirations" class="tab-content">
+                <div class="flex justify-between items-center mb-6">
+                    <h2 class="text-2xl font-bold">💡 灵感池</h2>
+                    <div class="flex gap-3">
+                        <input type="text" id="inspiration-search" placeholder="搜索灵感..." oninput="loadInspirations()" class="px-4 py-2 border rounded-lg">
+                        <select id="inspiration-filter" onchange="loadInspirations()" class="px-4 py-2 border rounded-lg">
+                            <option value="">全部</option>
+                            <option value="false">未使用</option>
+                        </select>
+                        <button onclick="openModal('scrape-modal')" class="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700">
+                            🔗 抓取链接
+                        </button>
+                        <button onclick="openModal('inspiration-modal')" class="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700">
+                            + 添加灵感
+                        </button>
+                    </div>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6" id="inspirations-list"></div>
+            </div>
+
+            <div id="tab-gifts" class="tab-content">
+                <div class="flex justify-between items-center mb-6">
+                    <h2 class="text-2xl font-bold">🎁 礼物记录</h2>
+                    <div class="flex gap-3">
+                        <select id="gift-recipient-filter" onchange="loadGifts()" class="px-4 py-2 border rounded-lg">
+                            <option value="">所有人</option>
+                        </select>
+                        <select id="gift-feedback-filter" onchange="loadGifts()" class="px-4 py-2 border rounded-lg">
+                            <option value="">全部反馈</option>
+                            <option value="喜欢">喜欢</option>
+                            <option value="一般">一般</option>
+                            <option value="用不上">用不上</option>
+                        </select>
+                        <button onclick="openModal('gift-modal')" class="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700">
+                            + 记录礼物
+                        </button>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-xl shadow overflow-hidden">
+                    <table class="w-full">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th class="px-6 py-3 text-left text-sm font-medium text-gray-500">礼物名称</th>
+                                <th class="px-6 py-3 text-left text-sm font-medium text-gray-500">收礼人</th>
+                                <th class="px-6 py-3 text-left text-sm font-medium text-gray-500">场合</th>
+                                <th class="px-6 py-3 text-left text-sm font-medium text-gray-500">花费</th>
+                                <th class="px-6 py-3 text-left text-sm font-medium text-gray-500">日期</th>
+                                <th class="px-6 py-3 text-left text-sm font-medium text-gray-500">反馈</th>
+                                <th class="px-6 py-3 text-left text-sm font-medium text-gray-500">操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="gifts-table"></tbody>
+                    </table>
+                </div>
+
+                <div class="mt-8">
+                    <h3 class="text-xl font-bold mb-4">📜 历史礼物流水</h3>
+                    <div id="gift-history" class="space-y-6"></div>
+                </div>
+            </div>
+
+            <div id="tab-calendar" class="tab-content">
+                <div class="flex justify-between items-center mb-6">
+                    <h2 class="text-2xl font-bold">📅 送礼日历</h2>
+                    <div class="flex gap-3">
+                        <button onclick="changeMonth(-1)" class="px-4 py-2 border rounded-lg hover:bg-gray-100">← 上月</button>
+                        <span id="calendar-title" class="px-6 py-2 font-semibold"></span>
+                        <button onclick="changeMonth(1)" class="px-4 py-2 border rounded-lg hover:bg-gray-100">下月 →</button>
+                        <select id="stats-period" onchange="loadCalendarStats()" class="px-4 py-2 border rounded-lg">
+                            <option value="month">本月统计</option>
+                            <option value="quarter">本季度</option>
+                            <option value="year">本年度</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-4 gap-6 mb-6">
+                    <div class="bg-white rounded-xl p-4 shadow text-center">
+                        <div class="text-2xl font-bold text-blue-600" id="stat-gift-count">0</div>
+                        <div class="text-sm text-gray-500">送礼数量</div>
+                    </div>
+                    <div class="bg-white rounded-xl p-4 shadow text-center">
+                        <div class="text-2xl font-bold text-green-600" id="stat-total-spent">¥0</div>
+                        <div class="text-sm text-gray-500">总花费</div>
+                    </div>
+                    <div class="bg-white rounded-xl p-4 shadow text-center">
+                        <div class="text-2xl font-bold text-purple-600" id="stat-recipient-count">0</div>
+                        <div class="text-sm text-gray-500">送礼人数</div>
+                    </div>
+                    <div class="bg-white rounded-xl p-4 shadow text-center">
+                        <div class="text-2xl font-bold text-red-600" id="stat-unprepared">0</div>
+                        <div class="text-sm text-gray-500">未准备</div>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-xl shadow p-6">
+                    <div class="flex mb-4 text-sm font-medium text-gray-500">
+                        <div class="flex-1 text-center">日</div>
+                        <div class="flex-1 text-center">一</div>
+                        <div class="flex-1 text-center">二</div>
+                        <div class="flex-1 text-center">三</div>
+                        <div class="flex-1 text-center">四</div>
+                        <div class="flex-1 text-center">五</div>
+                        <div class="flex-1 text-center">六</div>
+                    </div>
+                    <div id="calendar-grid" class="calendar-grid rounded-lg overflow-hidden"></div>
+                </div>
+
+                <div class="mt-6 flex flex-wrap gap-4 text-sm">
+                    <div class="flex items-center gap-2"><span class="event-dot" style="background:#3B82F6"></span>生日</div>
+                    <div class="flex items-center gap-2"><span class="event-dot" style="background:#EC4899"></span>纪念日</div>
+                    <div class="flex items-center gap-2"><span class="event-dot" style="background:#EF4444"></span>节日</div>
+                    <div class="flex items-center gap-2"><span class="event-dot" style="background:#F97316"></span>自定义</div>
+                    <div class="flex items-center gap-2"><span class="event-dot" style="background:#10B981"></span>已预约</div>
+                </div>
+            </div>
+
+            <div id="tab-budget" class="tab-content">
+                <div class="flex justify-between items-center mb-6">
+                    <h2 class="text-2xl font-bold">💰 预算管理</h2>
+                    <div class="flex gap-3">
+                        <select id="budget-year" onchange="loadBudgetSummary()" class="px-4 py-2 border rounded-lg"></select>
+                        <button onclick="openModal('budget-modal')" class="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700">
+                            + 设置预算
+                        </button>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-xl p-6 shadow mb-6">
+                    <div class="flex justify-between items-center mb-4">
+                        <h3 class="text-lg font-semibold">年度预算概览</h3>
+                        <span id="budget-status" class="badge bg-blue-100 text-blue-600"></span>
+                    </div>
+                    <div class="mb-2 flex justify-between text-sm">
+                        <span>已花费 <span id="budget-spent" class="font-semibold">¥0</span></span>
+                        <span>预算 <span id="budget-total" class="font-semibold">¥0</span></span>
+                        <span>剩余 <span id="budget-remaining" class="font-semibold">¥0</span></span>
+                    </div>
+                    <div class="w-full bg-gray-200 rounded-full h-4">
+                        <div id="budget-progress" class="progress-bar bg-blue-600 h-4 rounded-full" style="width: 0%"></div>
+                    </div>
+                </div>
+
+                <div id="budget-warnings-list" class="mb-6 space-y-3"></div>
+
+                <div class="bg-white rounded-xl shadow overflow-hidden">
+                    <table class="w-full">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th class="px-6 py-3 text-left text-sm font-medium text-gray-500">收礼人</th>
+                                <th class="px-6 py-3 text-left text-sm font-medium text-gray-500">场合</th>
+                                <th class="px-6 py-3 text-left text-sm font-medium text-gray-500">预算</th>
+                                <th class="px-6 py-3 text-left text-sm font-medium text-gray-500">已花费</th>
+                                <th class="px-6 py-3 text-left text-sm font-medium text-gray-500">进度</th>
+                                <th class="px-6 py-3 text-left text-sm font-medium text-gray-500">操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="budgets-table"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div id="tab-thanks" class="tab-content">
+                <div class="flex justify-between items-center mb-6">
+                    <h2 class="text-2xl font-bold">🙏 感谢与回礼</h2>
+                    <button onclick="openModal('received-modal')" class="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700">
+                        + 记录收到的礼物
+                    </button>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <div class="bg-white rounded-xl p-6 shadow">
+                        <h3 class="text-lg font-semibold mb-4">🎁 收到的礼物</h3>
+                        <div id="received-list" class="space-y-3"></div>
+                    </div>
+                    <div class="bg-white rounded-xl p-6 shadow">
+                        <h3 class="text-lg font-semibold mb-4">📋 回礼待办</h3>
+                        <div id="returns-list" class="space-y-3"></div>
+                    </div>
+                </div>
+
+                <div class="mt-6 bg-white rounded-xl p-6 shadow">
+                    <h3 class="text-lg font-semibold mb-4">💌 感谢卡生成</h3>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div>
+                            <div class="mb-4">
+                                <label class="block text-sm font-medium mb-2">选择模板</label>
+                                <select id="thank-template" class="w-full px-4 py-2 border rounded-lg" onchange="previewThankYou()"></select>
+                            </div>
+                            <div class="mb-4">
+                                <label class="block text-sm font-medium mb-2">收礼人姓名</label>
+                                <input type="text" id="thank-recipient" class="w-full px-4 py-2 border rounded-lg" placeholder="例如：小明" oninput="previewThankYou()">
+                            </div>
+                            <div class="mb-4">
+                                <label class="block text-sm font-medium mb-2">礼物名称</label>
+                                <input type="text" id="thank-gift" class="w-full px-4 py-2 border rounded-lg" placeholder="例如：机械键盘" oninput="previewThankYou()">
+                            </div>
+                            <button onclick="generateThankYou()" class="w-full px-6 py-2 bg-pink-600 text-white rounded-lg hover:bg-pink-700">
+                                生成感谢卡
+                            </button>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium mb-2">预览</label>
+                            <div id="thank-preview" class="bg-gray-50 rounded-lg p-6 min-h-[300px] whitespace-pre-wrap border-2 border-dashed border-gray-300">
+                                填写信息后预览感谢卡内容
+                            </div>
+                            <div id="thank-image-container" class="mt-4 hidden">
+                                <img id="thank-image" class="rounded-lg shadow-lg max-w-full" alt="感谢卡">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="tab-balance" class="tab-content">
+                <div class="flex justify-between items-center mb-6">
+                    <h2 class="text-2xl font-bold">⚖️ 人情往来平衡表</h2>
+                    <select id="balance-year" onchange="loadBalanceSheet()" class="px-4 py-2 border rounded-lg"></select>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
+                    <div class="bg-white rounded-xl p-6 shadow text-center">
+                        <div class="text-3xl mb-2">📤</div>
+                        <div class="text-3xl font-bold text-blue-600" id="balance-given">¥0</div>
+                        <div class="text-gray-500">送出总计</div>
+                        <div class="text-sm text-gray-400 mt-1" id="balance-given-count">0 份礼物</div>
+                    </div>
+                    <div class="bg-white rounded-xl p-6 shadow text-center">
+                        <div class="text-3xl mb-2">📥</div>
+                        <div class="text-3xl font-bold text-green-600" id="balance-received">¥0</div>
+                        <div class="text-gray-500">收到总计</div>
+                        <div class="text-sm text-gray-400 mt-1" id="balance-received-count">0 份礼物</div>
+                    </div>
+                    <div class="bg-white rounded-xl p-6 shadow text-center">
+                        <div class="text-3xl mb-2">⚖️</div>
+                        <div class="text-3xl font-bold" id="balance-net">¥0</div>
+                        <div id="balance-status-text" class="text-gray-500">收支平衡</div>
+                    </div>
+                </div>
+
+                <div id="balance-warnings" class="mb-6 space-y-3"></div>
+
+                <div class="bg-white rounded-xl shadow overflow-hidden">
+                    <table class="w-full">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th class="px-6 py-3 text-left text-sm font-medium text-gray-500">对象</th>
+                                <th class="px-6 py-3 text-left text-sm font-medium text-gray-500">关系</th>
+                                <th class="px-6 py-3 text-right text-sm font-medium text-gray-500">送出</th>
+                                <th class="px-6 py-3 text-right text-sm font-medium text-gray-500">收到</th>
+                                <th class="px-6 py-3 text-right text-sm font-medium text-gray-500">差额</th>
+                                <th class="px-6 py-3 text-center text-sm font-medium text-gray-500">往来次数</th>
+                            </tr>
+                        </thead>
+                        <tbody id="balance-table"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div id="tab-search" class="tab-content">
+                <h2 class="text-2xl font-bold mb-6">🔍 搜索与推荐</h2>
+
+                <div class="bg-white rounded-xl p-6 shadow mb-6">
+                    <h3 class="text-lg font-semibold mb-4">🎯 智能推荐</h3>
+                    <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
+                        <div>
+                            <label class="block text-sm font-medium mb-2">为谁推荐</label>
+                            <select id="rec-recipient" onchange="loadRecommendations()" class="w-full px-4 py-2 border rounded-lg">
+                                <option value="">全部</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium mb-2">场合</label>
+                            <select id="rec-occasion" onchange="loadRecommendations()" class="w-full px-4 py-2 border rounded-lg">
+                                <option value="">全部</option>
+                                <option value="生日">生日</option>
+                                <option value="节日">节日</option>
+                                <option value="纪念日">纪念日</option>
+                                <option value="乔迁">乔迁</option>
+                                <option value="毕业">毕业</option>
+                                <option value="道歉">道歉</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium mb-2">最低价格</label>
+                            <input type="number" id="rec-min-price" onchange="loadRecommendations()" class="w-full px-4 py-2 border rounded-lg" placeholder="0">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium mb-2">最高价格</label>
+                            <input type="number" id="rec-max-price" onchange="loadRecommendations()" class="w-full px-4 py-2 border rounded-lg" placeholder="不限">
+                        </div>
+                    </div>
+                    <div id="recommendations-list" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4"></div>
+                </div>
+
+                <div class="bg-white rounded-xl p-6 shadow">
+                    <h3 class="text-lg font-semibold mb-4">🔎 搜索</h3>
+                    <div class="flex gap-4 mb-6">
+                        <input type="text" id="global-search" placeholder="搜索灵感、礼物..." class="flex-1 px-4 py-2 border rounded-lg" oninput="doSearch()">
+                        <select id="search-type" class="px-4 py-2 border rounded-lg">
+                            <option value="inspirations">灵感</option>
+                            <option value="gifts">礼物记录</option>
+                        </select>
+                    </div>
+                    <div id="search-results"></div>
+                </div>
+            </div>
+
+            <div id="tab-social" class="tab-content">
+                <h2 class="text-2xl font-bold mb-6">🌐 社交广场</h2>
+
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <div class="lg:col-span-2 space-y-6">
+                        <div class="bg-white rounded-xl p-6 shadow">
+                            <h3 class="text-lg font-semibold mb-4">📝 送礼攻略</h3>
+                            <div id="guides-list" class="space-y-4"></div>
+                        </div>
+
+                        <div class="bg-white rounded-xl p-6 shadow">
+                            <div class="flex justify-between items-center mb-4">
+                                <h3 class="text-lg font-semibold">🎊 送礼圈动态</h3>
+                                <button onclick="openModal('feed-modal')" class="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm hover:bg-blue-700">
+                                    + 发布动态
+                                </button>
+                            </div>
+                            <div id="feed-list" class="space-y-4"></div>
+                        </div>
+                    </div>
+
+                    <div class="space-y-6">
+                        <div class="bg-white rounded-xl p-6 shadow">
+                            <h3 class="text-lg font-semibold mb-4">🤝 协作送礼</h3>
+                            <button onclick="openModal('collab-modal')" class="w-full px-4 py-2 bg-blue-600 text-white rounded-lg text-sm hover:bg-blue-700 mb-4">
+                                + 发起协作
+                            </button>
+                            <div id="collabs-list" class="space-y-3"></div>
+                        </div>
+
+                        <div class="bg-white rounded-xl p-6 shadow">
+                            <h3 class="text-lg font-semibold mb-4">📤 共享灵感</h3>
+                            <div id="shares-list" class="space-y-3"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <div id="recipient-modal" class="modal">
+        <div class="bg-white rounded-xl p-6 w-full max-w-2xl max-h-[90vh] overflow-y-auto">
+            <h3 class="text-xl font-bold mb-4">收礼人信息</h3>
+            <form id="recipient-form" class="space-y-4">
+                <input type="hidden" id="recipient-id">
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-medium mb-1">姓名 *</label>
+                        <input type="text" id="recipient-name" required class="w-full px-4 py-2 border rounded-lg">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium mb-1">关系</label>
+                        <select id="recipient-relationship" class="w-full px-4 py-2 border rounded-lg">
+                            <option value="">请选择</option>
+                            <option value="家人">家人</option>
+                            <option value="朋友">朋友</option>
+                            <option value="同事">同事</option>
+                            <option value="伴侣">伴侣</option>
+                            <option value="其他">其他</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-medium mb-1">分组</label>
+                        <select id="recipient-group" class="w-full px-4 py-2 border rounded-lg">
+                            <option value="">请选择</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium mb-1">生日</label>
+                        <input type="date" id="recipient-birthday" class="w-full px-4 py-2 border rounded-lg">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium mb-1">纪念日</label>
+                    <input type="date" id="recipient-anniversary" class="w-full px-4 py-2 border rounded-lg">
+                </div>
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-medium mb-1">喜好（品牌/类型）</label>
+                        <input type="text" id="recipient-likes" class="w-full px-4 py-2 border rounded-lg" placeholder="用逗号分隔，如：苹果,科技,蓝色">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium mb-1">忌好（不喜欢的）</label>
+                        <input type="text" id="recipient-dislikes" class="w-full px-4 py-2 border rounded-lg" placeholder="用逗号分隔，如：粉色,甜食">
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-medium mb-1">尺码</label>
+                        <input type="text" id="recipient-size" class="w-full px-4 py-2 border rounded-lg" placeholder="如：M码，鞋码42">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium mb-1">地址</label>
+                        <input type="text" id="recipient-address" class="w-full px-4 py-2 border rounded-lg">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium mb-1">备注</label>
+                    <textarea id="recipient-notes" rows="3" class="w-full px-4 py-2 border rounded-lg"></textarea>
+                </div>
+                <div class="flex justify-end gap-3 pt-4">
+                    <button type="button" onclick="closeModal('recipient-modal')" class="px-6 py-2 border rounded-lg hover:bg-gray-100">取消</button>
+                    <button type="submit" class="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700">保存</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div id="inspiration-modal" class="modal">
+        <div class="bg-white rounded-xl p-6 w-full max-w-lg">
+            <h3 class="text-xl font-bold mb-4">添加灵感</h3>
+            <form id="inspiration-form" class="space-y-4">
+                <input type="hidden" id="inspiration-id">
+                <div>
+                    <label class="block text-sm font-medium mb-1">标题 *</label>
+                    <input type="text" id="inspiration-title" required class="w-full px-4 py-2 border rounded-lg">
+                </div>
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-medium mb-1">价格</label>
+                        <input type="number" id="inspiration-price" step="0.01" class="w-full px-4 py-2 border rounded-lg">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium mb-1">适合谁</label>
+                        <select id="inspiration-recipient" class="w-full px-4 py-2 border rounded-lg">
+                            <option value="">不指定</option>
+                        </select>
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium mb-1">商品链接</label>
+                    <input type="url" id="inspiration-url" class="w-full px-4 py-2 border rounded-lg">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium mb-1">图片链接</label>
+                    <input type="url" id="inspiration-image" class="w-full px-4 py-2 border rounded-lg">
+                </div>
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-medium mb-1">场合</label>
+                        <select id="inspiration-occasion" class="w-full px-4 py-2 border rounded-lg">
+                            <option value="">不限</option>
+                            <option value="生日">生日</option>
+                            <option value="节日">节日</option>
+                            <option value="纪念日">纪念日</option>
+                            <option value="乔迁">乔迁</option>
+                            <option value="毕业">毕业</option>
+                            <option value="道歉">道歉</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium mb-1">标签</label>
+                        <input type="text" id="inspiration-tags" class="w-full px-4 py-2 border rounded-lg" placeholder="用逗号分隔">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium mb-1">备注</label>
+                    <textarea id="inspiration-notes" rows="2" class="w-full px-4 py-2 border rounded-lg"></textarea>
+                </div>
+                <div class="flex justify-end gap-3 pt-4">
+                    <button type="button" onclick="closeModal('inspiration-modal')" class="px-6 py-2 border rounded-lg hover:bg-gray-100">取消</button>
+                    <button type="submit" class="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700">保存</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div id="scrape-modal" class="modal">
+        <div class="bg-white rounded-xl p-6 w-full max-w-lg">
+            <h3 class="text-xl font-bold mb-4">🔗 抓取商品链接</h3>
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-sm font-medium mb-1">商品链接</label>
+                    <input type="url" id="scrape-url" class="w-full px-4 py-2 border rounded-lg" placeholder="https://...">
+                </div>
+                <button onclick="scrapeURL()" class="w-full px-6 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700">
+                    开始抓取
+                </button>
+                <div id="scrape-result" class="hidden">
+                    <div class="border rounded-lg p-4 bg-gray-50">
+                        <div id="scrape-preview" class="mb-4"></div>
+                        <button onclick="createInspirationFromScrape()" class="w-full px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700">
+                            添加到灵感池
+                        </button>
+                    </div>
+                </div>
+                <div class="flex justify-end pt-4">
+                    <button type="button" onclick="closeModal('scrape-modal')" class="px-6 py-2 border rounded-lg hover:bg-gray-100">关闭</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="gift-modal" class="modal">
+        <div class="bg-white rounded-xl p-6 w-full max-w-2xl max-h-[90vh] overflow-y-auto">
+            <h3 class="text-xl font-bold mb-4">记录礼物</h3>
+            <form id="gift-form" class="space-y-4">
+                <input type="hidden" id="gift-id">
+                <div>
+                    <label class="block text-sm font-medium mb-1">礼物名称 *</label>
+                    <input type="text" id="gift-name" required class="w-full px-4 py-2 border rounded-lg">
+                </div>
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-medium mb-1">收礼人 *</label>
+                        <select id="gift-recipient" required class="w-full px-4 py-2 border rounded-lg">
+                            <option value="">请选择</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium mb-1">场合</label>
+                        <select id="gift-occasion" class="w-full px-4 py-2 border rounded-lg">
+                            <option value="">请选择</option>
+                            <option value="生日">生日</option>
+                            <option value="节日">节日</option>
+                            <option value="纪念日">纪念日</option>
+                            <option value="乔迁">乔迁</option>
+                            <option value="毕业">毕业</option>
+                            <option value="道歉">道歉</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-medium mb-1">花费 *</label>
+                        <input type="number" id="gift-cost" step="0.01" required class="w-full px-4 py-2 border rounded-lg">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium mb-1">购买渠道</label>
+                        <input type="text" id="gift-channel" class="w-full px-4 py-2 border rounded-lg" placeholder="如：淘宝、京东、实体店">
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-medium mb-1">购买日期</label>
+                        <input type="date" id="gift-purchase-date" class="w-full px-4 py-2 border rounded-lg">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium mb-1">送礼日期</label>
+                        <input type="date" id="gift-occasion-date" class="w-full px-4 py-2 border rounded-lg">
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-medium mb-1">是否已送达</label>
+                        <select id="gift-delivered" class="w-full px-4 py-2 border rounded-lg">
+                            <option value="false">否</option>
+                            <option value="true">是</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium mb-1">收礼人反馈</label>
+                        <select id="gift-feedback" class="w-full px-4 py-2 border rounded-lg">
+                            <option value="">未反馈</option>
+                            <option value="喜欢">喜欢 😊</option>
+                            <option value="一般">一般 😐</option>
+                            <option value="用不上">用不上 😅</option>
+                        </select>
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium mb-1">备注</label>
+                    <textarea id="gift-notes" rows="2" class="w-full px-4 py-2 border rounded-lg"></textarea>
+                </div>
+                <div class="flex justify-end gap-3 pt-4">
+                    <button type="button" onclick="closeModal('gift-modal')" class="px-6 py-2 border rounded-lg hover:bg-gray-100">取消</button>
+                    <button type="submit" class="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700">保存</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div id="budget-modal" class="modal">
+        <div class="bg-white rounded-xl p-6 w-full max-w-lg">
+            <h3 class="text-xl font-bold mb-4">设置预算</h3>
+            <form id="budget-form" class="space-y-4">
+                <input type="hidden" id="budget-id">
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-medium mb-1">收礼人</label>
+                        <select id="budget-recipient" class="w-full px-4 py-2 border rounded-lg">
+                            <option value="">全局预算</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium mb-1">年份</label>
+                        <input type="number" id="budget-year-input" class="w-full px-4 py-2 border rounded-lg">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium mb-1">场合（空为全年）</label>
+                    <select id="budget-occasion" class="w-full px-4 py-2 border rounded-lg">
+                        <option value="">全年</option>
+                        <option value="生日">生日</option>
+                        <option value="节日">节日</option>
+                        <option value="纪念日">纪念日</option>
+                        <option value="乔迁">乔迁</option>
+                        <option value="毕业">毕业</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium mb-1">预算金额 *</label>
+                    <input type="number" id="budget-amount" step="0.01" required class="w-full px-4 py-2 border rounded-lg">
+                </div>
+                <div class="flex justify-end gap-3 pt-4">
+                    <button type="button" onclick="closeModal('budget-modal')" class="px-6 py-2 border rounded-lg hover:bg-gray-100">取消</button>
+                    <button type="submit" class="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700">保存</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div id="received-modal" class="modal">
+        <div class="bg-white rounded-xl p-6 w-full max-w-lg">
+            <h3 class="text-xl font-bold mb-4">记录收到的礼物</h3>
+            <form id="received-form" class="space-y-4">
+                <div>
+                    <label class="block text-sm font-medium mb-1">来自谁 *</label>
+                    <input type="text" id="received-from" required class="w-full px-4 py-2 border rounded-lg">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium mb-1">什么礼物 *</label>
+                    <input type="text" id="received-gift" required class="w-full px-4 py-2 border rounded-lg">
+                </div>
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-medium mb-1">场合</label>
+                        <input type="text" id="received-occasion" class="w-full px-4 py-2 border rounded-lg">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium mb-1">日期</label>
+                        <input type="date" id="received-date" class="w-full px-4 py-2 border rounded-lg">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium mb-1">预估价值</label>
+                    <input type="number" id="received-value" step="0.01" class="w-full px-4 py-2 border rounded-lg">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium mb-1">备注</label>
+                    <textarea id="received-notes" rows="2" class="w-full px-4 py-2 border rounded-lg"></textarea>
+                </div>
+                <div class="flex justify-end gap-3 pt-4">
+                    <button type="button" onclick="closeModal('received-modal')" class="px-6 py-2 border rounded-lg hover:bg-gray-100">取消</button>
+                    <button type="submit" class="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700">保存</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div id="convert-modal" class="modal">
+        <div class="bg-white rounded-xl p-6 w-full max-w-lg">
+            <h3 class="text-xl font-bold mb-4">转为已购买礼物</h3>
+            <form id="convert-form" class="space-y-4">
+                <input type="hidden" id="convert-inspiration-id">
+                <div id="convert-preview" class="mb-4 p-4 bg-gray-50 rounded-lg"></div>
+                <div>
+                    <label class="block text-sm font-medium mb-1">收礼人 *</label>
+                    <select id="convert-recipient" required class="w-full px-4 py-2 border rounded-lg">
+                        <option value="">请选择</option>
+                    </select>
+                </div>
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-medium mb-1">场合</label>
+                        <select id="convert-occasion" class="w-full px-4 py-2 border rounded-lg">
+                            <option value="">请选择</option>
+                            <option value="生日">生日</option>
+                            <option value="节日">节日</option>
+                            <option value="纪念日">纪念日</option>
+                            <option value="乔迁">乔迁</option>
+                            <option value="毕业">毕业</option>
+                            <option value="道歉">道歉</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium mb-1">送礼日期</label>
+                        <input type="date" id="convert-date" class="w-full px-4 py-2 border rounded-lg">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium mb-1">购买渠道</label>
+                    <input type="text" id="convert-channel" class="w-full px-4 py-2 border rounded-lg">
+                </div>
+                <div class="flex justify-end gap-3 pt-4">
+                    <button type="button" onclick="closeModal('convert-modal')" class="px-6 py-2 border rounded-lg hover:bg-gray-100">取消</button>
+                    <button type="submit" class="px-6 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700">确认购买</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div id="guide-modal" class="modal">
+        <div class="bg-white rounded-xl p-6 w-full max-w-3xl max-h-[90vh] overflow-y-auto">
+            <div id="guide-content" class="markdown-content"></div>
+            <div class="flex justify-end pt-4">
+                <button type="button" onclick="closeModal('guide-modal')" class="px-6 py-2 border rounded-lg hover:bg-gray-100">关闭</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="feed-modal" class="modal">
+        <div class="bg-white rounded-xl p-6 w-full max-w-lg">
+            <h3 class="text-xl font-bold mb-4">发布动态</h3>
+            <form id="feed-form" class="space-y-4">
+                <div>
+                    <label class="block text-sm font-medium mb-1">分享内容</label>
+                    <textarea id="feed-content" rows="4" required class="w-full px-4 py-2 border rounded-lg" placeholder="分享你的送礼心得..."></textarea>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium mb-1">标签</label>
+                    <input type="text" id="feed-tags" class="w-full px-4 py-2 border rounded-lg" placeholder="用逗号分隔">
+                </div>
+                <div class="flex items-center gap-2">
+                    <input type="checkbox" id="feed-anonymous" checked class="rounded">
+                    <label for="feed-anonymous" class="text-sm text-gray-600">匿名发布</label>
+                </div>
+                <div class="flex justify-end gap-3 pt-4">
+                    <button type="button" onclick="closeModal('feed-modal')" class="px-6 py-2 border rounded-lg hover:bg-gray-100">取消</button>
+                    <button type="submit" class="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700">发布</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div id="collab-modal" class="modal">
+        <div class="bg-white rounded-xl p-6 w-full max-w-lg">
+            <h3 class="text-xl font-bold mb-4">发起协作送礼</h3>
+            <form id="collab-form" class="space-y-4">
+                <div>
+                    <label class="block text-sm font-medium mb-1">礼物名称 *</label>
+                    <input type="text" id="collab-title" required class="w-full px-4 py-2 border rounded-lg">
+                </div>
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-medium mb-1">送给谁 *</label>
+                        <select id="collab-recipient" required class="w-full px-4 py-2 border rounded-lg">
+                            <option value="">请选择</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium mb-1">目标金额 *</label>
+                        <input type="number" id="collab-target" step="0.01" required class="w-full px-4 py-2 border rounded-lg">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium mb-1">统筹人</label>
+                    <input type="text" id="collab-organizer" class="w-full px-4 py-2 border rounded-lg" placeholder="你的名字">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium mb-1">截止日期</label>
+                    <input type="date" id="collab-duedate" class="w-full px-4 py-2 border rounded-lg">
+                </div>
+                <div class="flex justify-end gap-3 pt-4">
+                    <button type="button" onclick="closeModal('collab-modal')" class="px-6 py-2 border rounded-lg hover:bg-gray-100">取消</button>
+                    <button type="submit" class="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700">发起</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div id="contribute-modal" class="modal">
+        <div class="bg-white rounded-xl p-6 w-full max-w-md">
+            <h3 class="text-xl font-bold mb-4">参与凑钱</h3>
+            <form id="contribute-form" class="space-y-4">
+                <input type="hidden" id="contribute-collab-id">
+                <div>
+                    <label class="block text-sm font-medium mb-1">你的名字 *</label>
+                    <input type="text" id="contribute-name" required class="w-full px-4 py-2 border rounded-lg">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium mb-1">出资金额 *</label>
+                    <input type="number" id="contribute-amount" step="0.01" required class="w-full px-4 py-2 border rounded-lg">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium mb-1">备注</label>
+                    <input type="text" id="contribute-notes" class="w-full px-4 py-2 border rounded-lg">
+                </div>
+                <div class="flex justify-end gap-3 pt-4">
+                    <button type="button" onclick="closeModal('contribute-modal')" class="px-6 py-2 border rounded-lg hover:bg-gray-100">取消</button>
+                    <button type="submit" class="px-6 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700">确认</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div id="timeline-modal" class="modal">
+        <div class="bg-white rounded-xl p-6 w-full max-w-2xl max-h-[90vh] overflow-y-auto">
+            <h3 class="text-xl font-bold mb-4" id="timeline-title">时间线</h3>
+            <div id="timeline-content" class="timeline"></div>
+            <div class="flex justify-end pt-4">
+                <button type="button" onclick="closeModal('timeline-modal')" class="px-6 py-2 border rounded-lg hover:bg-gray-100">关闭</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="toast" class="fixed bottom-8 right-8 bg-gray-800 text-white px-6 py-3 rounded-lg shadow-lg transform translate-y-20 opacity-0 transition-all duration-300 z-50">
+        <span id="toast-message"></span>
+    </div>
+
+    <script src="/static/app.js"></script>
+</body>
+</html>
