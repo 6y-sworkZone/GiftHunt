@@ -191,12 +191,12 @@ async function loadDashboard() {
         api('/budgets/summary')
     ]);
 
-    document.getElementById('stat-recipients').textContent = recipients.length;
-    document.getElementById('stat-inspirations').textContent = inspirations.length;
-    document.getElementById('stat-gifts').textContent = gifts.length;
-    document.getElementById('stat-spent').textContent = formatMoney(budgetSummary.total_spent || 0);
+    document.getElementById('stat-recipients').textContent = (recipients || []).length;
+    document.getElementById('stat-inspirations').textContent = (inspirations || []).length;
+    document.getElementById('stat-gifts').textContent = (gifts || []).length;
+    document.getElementById('stat-spent').textContent = formatMoney((budgetSummary || {}).total_spent || 0);
 
-    const upcomingHtml = reminders.slice(0, 8).map(r => {
+    const upcomingHtml = (reminders || []).slice(0, 8).map(r => {
         let levelClass = 'bg-blue-100 text-blue-600';
         if (r.reminder_level === 'urgent') levelClass = 'bg-red-100 text-red-600';
         else if (r.reminder_level === 'soon') levelClass = 'bg-orange-100 text-orange-600';
@@ -219,14 +219,14 @@ async function loadDashboard() {
     }).join('');
     document.getElementById('upcoming-reminders').innerHTML = upcomingHtml || '<div class="text-gray-500 text-center py-8">暂无即将到来的日期</div>';
 
-    const warningsHtml = (budgetSummary.warnings || []).map(w => `
+    const warningsHtml = ((budgetSummary || {}).warnings || []).map(w => `
         <div class="p-3 rounded-lg ${w.type === 'danger' ? 'bg-red-50 text-red-600' : 'bg-yellow-50 text-yellow-600'}">
             ⚠️ ${w.message}
         </div>
     `).join('');
     document.getElementById('budget-warnings').innerHTML = warningsHtml || '<div class="text-gray-500 text-center py-8">预算一切正常</div>';
 
-    const recentGiftsHtml = gifts.slice(0, 5).map(g => `
+    const recentGiftsHtml = (gifts || []).slice(0, 5).map(g => `
         <div class="flex justify-between items-center p-3 bg-gray-50 rounded-lg">
             <div>
                 <div class="font-medium">🎁 ${g.name}</div>
@@ -775,7 +775,7 @@ async function loadReceivedGifts() {
             </div>
             ${g.notes ? `<div class="mt-2 text-sm text-gray-600">${g.notes}</div>` : ''}
             <div class="mt-3 flex gap-2">
-                <button onclick="completeReturn(${g.id})" class="text-sm text-blue-600 hover:underline">标记已回礼</button>
+                <button onclick="completeReturn(${g.return_todo_id}, ${g.id})" class="text-sm text-blue-600 hover:underline">标记已回礼</button>
                 <button onclick="deleteReceivedGift(${g.id})" class="text-sm text-red-600 hover:underline">删除</button>
             </div>
         </div>
@@ -783,9 +783,9 @@ async function loadReceivedGifts() {
     document.getElementById('received-list').innerHTML = html || '<div class="text-gray-500 text-center py-8">暂无收到的礼物</div>';
 }
 
-async function completeReturn(giftId) {
+async function completeReturn(todoId, giftId) {
     if (!confirm('确定标记为已回礼吗？')) return;
-    await api(`/returns/1/complete`, {
+    await api(`/returns/${todoId}/complete`, {
         method: 'POST',
         body: { gift_id: giftId }
     });

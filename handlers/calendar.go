@@ -161,7 +161,7 @@ func GetUpcomingReminders(c *gin.Context) {
 	now := time.Now()
 	end := now.AddDate(0, 0, days)
 
-	var reminders []Reminder
+	reminders := make([]Reminder, 0)
 
 	var importantDates []models.ImportantDate
 	models.DB.Preload("Recipient").Find(&importantDates)
@@ -365,7 +365,24 @@ func ListReceivedGifts(c *gin.Context) {
 		respondError(c, http.StatusInternalServerError, err.Error())
 		return
 	}
-	respondSuccess(c, gifts)
+
+	type ReceivedGiftWithTodo struct {
+		models.ReceivedGift
+		ReturnTodoID *uint `json:"return_todo_id"`
+	}
+
+	var result []ReceivedGiftWithTodo
+	for _, g := range gifts {
+		var todo models.ReturnTodo
+		models.DB.Where("received_gift_id = ?", g.ID).First(&todo)
+		item := ReceivedGiftWithTodo{ReceivedGift: g}
+		if todo.ID > 0 {
+			item.ReturnTodoID = &todo.ID
+		}
+		result = append(result, item)
+	}
+
+	respondSuccess(c, result)
 }
 
 func CreateReceivedGift(c *gin.Context) {

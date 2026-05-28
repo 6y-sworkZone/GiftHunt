@@ -106,13 +106,13 @@ type Budget struct {
 }
 
 type ReceivedGift struct {
-	ID           uint           `gorm:"primaryKey" json:"id"`
-	FromName     string         `gorm:"not null" json:"from_name"`
-	GiftName     string         `gorm:"not null" json:"gift_name"`
-	Occasion     string         `json:"occasion"`
-	Date          time.Time      `json:"date"`
-	EstimatedValue float64      `json:"estimated_value"`
-	Notes         string         `json:"notes"`
+	ID             uint           `gorm:"primaryKey" json:"id"`
+	FromName       string         `gorm:"not null" json:"from_name"`
+	GiftName       string         `gorm:"not null" json:"gift_name"`
+	Occasion       string         `json:"occasion"`
+	Date           time.Time      `json:"date"`
+	EstimatedValue float64        `json:"estimated_value"`
+	Notes          string         `json:"notes"`
 	ReturnByDate   *time.Time    `json:"return_by_date"`
 	IsReturned    bool           `gorm:"default:false" json:"is_returned"`
 	ReturnGiftID  *uint          `json:"return_gift_id"`
